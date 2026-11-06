@@ -1,8 +1,12 @@
-export function popHourly() {
+export function popAd() {
   if (window.__bpu) return;
+  try {
+    if (Date.now() - (+localStorage.getItem("boba.pop") || 0) < 600000) return;
+    localStorage.setItem("boba.pop", Date.now());
+  } catch {}
   window.__bpu = 1;
   const s = document.createElement("script");
-  s.src = "./js/pop.js";
+  s.src = "https://arwf.org/4/9c80ecbfae3a41b65dd7eed926caf40f";
   (document.body || document.documentElement).appendChild(s);
 }
 

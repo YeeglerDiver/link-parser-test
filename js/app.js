@@ -6,7 +6,7 @@ import { createFilm, filmOf } from "./film.js";
 import * as engine from "./engine.js";
 import { N } from "./icons.js";
 import { account } from "./account.js";
-import { popHourly, banner } from "./ads.js";
+import { popAd, banner } from "./ads.js";
 
 const ready = () => engine.boot().then(() => engine.setAdblock(store.get("ads", true)));
 const readySwift = () => engine.bootSwift().then(() => engine.setAdblock(store.get("ads", true)));
@@ -564,7 +564,7 @@ setInterval(tick, 1000);
 tick();
 
 disguise(store.get("disguise", ""));
-popHourly();
+popAd();
 
 account.on(() => {
   paintMe();

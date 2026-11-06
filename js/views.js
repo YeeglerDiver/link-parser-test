@@ -322,7 +322,8 @@ const home = {
         return paint();
       }
       t.url = url;
-      if (!t.frame) {
+      const first = !t.frame;
+      if (first) {
         t.frame = el('<iframe title="Page" allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture" sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-presentation allow-popups-to-escape-sandbox allow-pointer-lock"></iframe>');
         t.frame.addEventListener("load", () => {
           try {
@@ -333,7 +334,15 @@ const home = {
         page.appendChild(t.frame);
       }
       loading(t);
-      t.frame.src = src;
+      if (first) {
+        try {
+          t.frame.contentWindow.location.replace(src);
+        } catch {
+          t.frame.src = src;
+        }
+      } else {
+        t.frame.src = src;
+      }
       ctx.history.push({ kind: "site", key: "site:" + t.title, name: t.title, url });
       paint();
     };
