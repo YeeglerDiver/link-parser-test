@@ -6,6 +6,17 @@ import { FAVS, DISGUISES, ACCENTS, THEMES, AVATARS } from "./data.js";
 import { N } from "./icons.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const PHOTON = "https://photon.girlspreples.org/api/v1";
+const photonErr = (c, m) => {
+  m = m || "";
+  if (c === 429) return "You’re sending messages too fast. Give it a minute and try again.";
+  if (c === 403 && /vpn|proxy|datacenter/i.test(m)) return m;
+  if (c === 401 || c === 403) return "Ask isn’t available right now.";
+  if (c === 413) return "That message is too long to send.";
+  if (c >= 500) return "The chat server had a problem. Try again in a bit.";
+  return "Couldn’t answer that. Try again.";
+};
 const runtime = (d) => {
   if (!d) return "";
   if (d.type === "tv") return d.seasons ? d.seasons + (d.seasons === 1 ? " season" : " seasons") : "";
@@ -927,10 +938,6 @@ const ask = {
     '<form class="ai-box gl g2" data-form><p class="ai-note" data-note hidden></p><div class="ai-atts" data-atts hidden></div>' +
     '<textarea data-aq rows="1" maxlength="8000" placeholder="Ask anything" aria-label="Ask anything"></textarea>' +
     '<div class="ai-tools"><button class="ai-t ic" type="button" data-add aria-label="Add a photo or file">' + ico("plus") + "</button>" +
-    '<button class="ai-t" type="button" data-web aria-pressed="false">' + ico("web") + "Search</button>" +
-    '<span class="ai-tw"><button class="ai-t" type="button" data-tier aria-haspopup="menu"><span class="tv" data-tico></span><span data-tname></span>' + ico("caret", "i car") + "</button>" +
-    '<div class="ai-menu ai-tmenu gl g3" data-tmenu role="menu" hidden>' +
-    Object.entries(TIERS).map(([k, [n, ic]]) => '<button type="button" role="menuitemradio" data-tv="' + k + '">' + ico(ic) + n + ico("check", "i ck") + "</button>").join("") + "</div></span>" +
     '<span class="sp"></span><button class="cb" type="submit" data-asend aria-label="Send">' + ico("send") + "</button></div>" +
     '<input type="file" data-pick multiple hidden accept="' + ACCEPT + '"></form></section></div>',
   mount(root, ctx) {
@@ -938,7 +945,7 @@ const ask = {
     const st = (this.st = { chat: null, list: [], ready: true, busy: null, find: "", att: [], pics: new Map(), menu: null });
     const inner = $("[data-in]", root), thread = $("[data-thread]", root), q = $("[data-aq]", root), form = $("[data-form]", root);
     const sendBtn = $("[data-asend]", root), listEl = $("[data-list]", root), atts = $("[data-atts]", root), pick = $("[data-pick]", root);
-    const tmenu = $("[data-tmenu]", root), note = $("[data-note]", root), findIn = $("[data-find]", root);
+    const note = $("[data-note]", root), findIn = $("[data-find]", root);
     const near = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 140;
     const toEnd = () => (thread.scrollTop = thread.scrollHeight);
     const grow = () => {
@@ -948,10 +955,6 @@ const ask = {
     const say = (t) => {
       note.textContent = t || "";
       note.hidden = !t;
-    };
-    const tierNow = () => {
-      const t = store.get("askTier", "smart");
-      return TIERS[t] ? t : "smart";
     };
     const greet = () => {
       const h = new Date().getHours();
@@ -976,21 +979,11 @@ const ask = {
       $$(".ai-imenu", root).forEach((x) => x.remove());
       st.menu = null;
     };
-    const paintTools = () => {
-      const web = !!store.get("askWeb", false), [n, ic] = tierOf(tierNow());
-      const wb = $("[data-web]", root);
-      wb.classList.toggle("on", web);
-      wb.setAttribute("aria-pressed", web);
-      $("[data-tico]", root).innerHTML = ico(ic);
-      $("[data-tname]", root).textContent = n;
-      $$("[data-tv]", tmenu).forEach((b) => b.setAttribute("aria-checked", b.dataset.tv === tierNow()));
-    };
     const paintAtts = () => {
       atts.hidden = !st.att.length;
       atts.innerHTML = st.att.map((f, i) => chip(f, i)).join("");
     };
     this.paintAtts = paintAtts;
-    this.paintTools = paintTools;
     const setBusy = (ctl) => {
       st.busy = ctl;
       sendBtn.innerHTML = ico(ctl ? "x" : "send");
@@ -1069,58 +1062,90 @@ const ask = {
         if (!raf) raf = requestAnimationFrame(draw);
       };
       try {
-        const r = await fetch("./api/ask", {
+        const prep = await fetch("./api/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat: st.chat, tier: tierNow(), web: !!store.get("askWeb", false), ...body }),
+          body: JSON.stringify({ chat: st.chat, ...body }),
           credentials: "same-origin",
           signal: ctl.signal,
+        }).then(async (r) => {
+          if (r.ok) return r.json();
+          throw (await r.json().catch(() => ({}))).msg || "Couldn’t answer that. Try again.";
         });
-        if (!r.ok || !r.body) err = (await r.json().catch(() => ({}))).msg || "Couldn’t answer that. Try again.";
+        const known = st.list.find((c) => c.id === prep.id);
+        st.chat = prep.id;
+        st.list = [{ id: prep.id, title: known ? known.title : prep.title, pinned: known ? known.pinned : false, updated: Date.now() }, ...st.list.filter((c) => c.id !== prep.id)];
+        order();
+        if (!st.find) paintList();
+        if (u && prep.user) {
+          u.dataset.mid = prep.user;
+          if (body.photos && body.photos.length) st.pics.set(String(prep.user), body.photos);
+        }
+        const log = prep.log || [];
+        if (body.photos && body.photos.length) {
+          for (let i = log.length - 1; i >= 0; i--) if (log[i].who === "u") { log[i].pics = body.photos; break; }
+        }
+        const tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const r = await fetch(PHOTON + "./q", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ v: 1, tag, sid: prep.id, log }),
+          credentials: "omit",
+          cache: "no-store",
+          signal: ctl.signal,
+        });
+        if (!r.ok || !r.body) err = photonErr(r.status, "");
         else {
           const rd = r.body.getReader(), dec = new TextDecoder();
-          let buf = "";
-          for (;;) {
+          let buf = "", stop = false;
+          while (!stop) {
             const { done, value } = await rd.read();
             if (done) break;
             buf += dec.decode(value, { stream: true });
-            let cut;
-            while ((cut = buf.indexOf("\n\n")) > -1) {
-              const block = buf.slice(0, cut);
-              buf = buf.slice(cut + 2);
-              let ev = "", data = "";
-              for (const line of block.split("\n")) {
-                if (line.startsWith("event:")) ev = line.slice(6).trim();
-                else if (line.startsWith("data:")) data += line.slice(5).trim();
-              }
-              let d = {};
+            let nl;
+            while ((nl = buf.indexOf("\n")) > -1) {
+              const line = buf.slice(0, nl).trim();
+              buf = buf.slice(nl + 1);
+              if (!line) continue;
+              let d;
               try {
-                d = JSON.parse(data || "{}");
-              } catch {}
-              if (ev === "start") {
-                const known = st.list.find((c) => c.id === d.id);
-                st.chat = d.id;
-                st.list = [{ id: d.id, title: known ? known.title : d.title, pinned: known ? known.pinned : false, updated: Date.now() }, ...st.list.filter((c) => c.id !== d.id)];
-                order();
-                if (!st.find) paintList();
-                if (u && d.user) {
-                  u.dataset.mid = d.user;
-                  if (body.photos && body.photos.length) st.pics.set(String(d.user), body.photos);
-                }
-              } else if (ev === "sources") m.sources = Array.isArray(d) ? d : [];
-              else if (ev === "model") m.model = d;
-              else if (ev === "t") {
-                m.text += d.t || "";
+                d = JSON.parse(line);
+              } catch {
+                continue;
+              }
+              if (d.g !== tag) continue;
+              if (d.k === "+") {
+                m.text += d.x || "";
                 later();
-              } else if (ev === "fail") err = d.msg || "Couldn’t answer that. Try again.";
-              else if (ev === "done") m.id = d.id || 0;
+              } else if (d.k === "." || d.k === "~") {
+                stop = true;
+                break;
+              } else if (d.k === "!") {
+                err = photonErr(d.c, d.m);
+                stop = true;
+                break;
+              }
             }
           }
           if (!m.text && !err) err = "Couldn’t answer that. Try again.";
         }
-      } catch {
-        if (!ctl.signal.aborted) err = "Couldn’t reach Ask. Check your connection.";
-        else if (!m.text) err = "Stopped.";
+      } catch (e) {
+        if (ctl.signal.aborted) {
+          if (!m.text) err = "Stopped.";
+        } else err = typeof e === "string" ? e : "Couldn’t reach Ask. Check your connection.";
+      }
+      if (m.text && !ctl.signal.aborted && st.chat) {
+        try {
+          const saved = await fetch("./api/ask/" + encodeURIComponent(st.chat) + "./reply", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: m.text }),
+            credentials: "same-origin",
+          })
+            .then((r) => r.json())
+            .catch(() => ({}));
+          m.id = saved.id || 0;
+        } catch {}
       }
       cancelAnimationFrame(raf);
       finish(a, m, err);
@@ -1314,21 +1339,8 @@ const ask = {
       paintAtts();
       say("");
     });
-    $("[data-web]", root).addEventListener("click", () => {
-      store.set("askWeb", !store.get("askWeb", false));
-      paintTools();
-    });
-    $("[data-tier]", root).addEventListener("click", () => (tmenu.hidden = !tmenu.hidden));
-    tmenu.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-tv]");
-      if (!b) return;
-      store.set("askTier", b.dataset.tv);
-      tmenu.hidden = true;
-      paintTools();
-    });
     document.addEventListener("click", (e) => {
       if (st.menu && !e.target.closest(".ai-imenu,[data-more]")) closeMenu();
-      if (!tmenu.hidden && !e.target.closest("[data-tmenu],[data-tier]")) tmenu.hidden = true;
     });
     findIn.addEventListener("input", debounce(() => {
       st.find = findIn.value.trim();
@@ -1399,7 +1411,6 @@ const ask = {
   },
   enter(root, ctx) {
     ctx.wash(null);
-    if (this.paintTools) this.paintTools();
     if (this.load) this.load();
     setTimeout(() => $("[data-aq]", root).focus(), 60);
   },
