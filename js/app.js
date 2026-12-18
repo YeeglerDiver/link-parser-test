@@ -6,7 +6,6 @@ import { createFilm, filmOf } from "./film.js";
 import * as engine from "./engine.js";
 import { N } from "./icons.js";
 import { account } from "./account.js";
-import { popAd, banner } from "./ads.js";
 
 const ready = () => engine.boot().then(() => engine.setAdblock(store.get("ads", true)));
 const readySwift = () => engine.bootSwift().then(() => engine.setAdblock(store.get("ads", true)));
@@ -428,7 +427,6 @@ const ctx = {
   playTitle: (item, at) => film.open(item, at),
   playLabel: (item) => film.label(item),
   playGame,
-  banner,
   openWeb(input) {
     go("home");
     const st = VIEWS.home.st;
@@ -564,7 +562,6 @@ setInterval(tick, 1000);
 tick();
 
 disguise(store.get("disguise", ""));
-popAd();
 
 account.on(() => {
   paintMe();

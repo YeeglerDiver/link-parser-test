@@ -524,7 +524,7 @@ const watch = {
     '<button class="mw-tab on" type="button" role="tab" aria-selected="true" data-k="movie">' + ico("watch") + "Movies</button>" +
     '<button class="mw-tab" type="button" role="tab" aria-selected="false" data-k="tv">' + ico("tv") + "TV Shows</button></div>" +
     '<label class="mw-q">' + ico("search") + '<input data-wq type="search" placeholder="Search…" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>' +
-    '<div class="adb" data-adb></div><p class="mw-note" data-wnote hidden></p><div class="mw-wall r" style="--d:.06s" data-wall></div><div class="mw-end" data-wend></div></div>',
+    '<p class="mw-note" data-wnote hidden></p><div class="mw-wall r" style="--d:.06s" data-wall></div><div class="mw-end" data-wend></div></div>',
   mount(root, ctx) {
     const st = (this.st = { type: "movie", q: "", seen: new Set(), page: 1, more: false, busy: false, tok: 0, loaded: false });
     const note = $("[data-wnote]", root), qIn = $("[data-wq]", root), kind = $("[data-kind]", root), end = $("[data-wend]", root);
@@ -613,7 +613,6 @@ const watch = {
   },
   enter(root, ctx) {
     ctx.wash(null);
-    ctx.banner($("[data-adb]", root));
     if (this.st.loaded) return;
     this.st.loaded = true;
     if (ctx.config.films) this.st.load("movie", "");
@@ -642,7 +641,6 @@ const listen = {
   html: () =>
     '<div class="mu"><div class="mw-bar r"><label class="mw-q">' + ico("search") +
     '<input data-lq type="search" maxlength="80" placeholder="Search songs or artists" aria-label="Search songs or artists" autocomplete="off" spellcheck="false"></label></div>' +
-    '<div class="adb" data-adb></div>' +
     '<nav class="mu-tabs r" style="--d:.04s" data-mtabs>' + MTABS.map(([k, l, ic], i) => '<button type="button" data-mt="' + k + '"' + (i ? "" : ' class="on"') + ">" + (ic ? ico(ic) : "") + l + "</button>").join("") + "</nav>" +
     '<p class="mw-note" data-lnote hidden></p><div class="mw-wall r" style="--d:.08s" data-lwall></div>' +
     '<div class="mu-pb gl g3" data-pb hidden><div class="l"><img alt="" data-pa><div class="tx"><b data-pt></b><span data-pr></span></div></div>' +
@@ -827,7 +825,6 @@ const listen = {
       .catch(() => st.tab === "top" && !st.q && show([], MEMPTY.top));
   },
   enter(root, ctx) {
-    ctx.banner($("[data-adb]", root));
     if (this.st.tab !== "top" && !this.st.q) this.st.render();
     this.st.paint();
   },
@@ -837,7 +834,7 @@ const play = {
   html: () =>
     '<div class="mw"><div class="mw-bar r"><label class="mw-q">' + ico("search") +
     '<input data-pq type="search" placeholder="Search games…" aria-label="Search games" autocomplete="off" spellcheck="false"></label></div>' +
-    '<div class="adb" data-adb></div><p class="mw-note" data-pnote hidden></p><div class="mw-wall r" style="--d:.06s" data-grid></div><div class="mw-end" data-pend></div></div>',
+    '<p class="mw-note" data-pnote hidden></p><div class="mw-wall r" style="--d:.06s" data-grid></div><div class="mw-end" data-pend></div></div>',
   mount(root, ctx) {
     const st = (this.st = { all: [], view: [], shown: 0 });
     const note = $("[data-pnote]", root), end = $("[data-pend]", root);
@@ -892,7 +889,6 @@ const play = {
   },
   enter(root, ctx) {
     ctx.wash(null);
-    ctx.banner($("[data-adb]", root));
   },
 };
 
